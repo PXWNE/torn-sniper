@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Torn Sniper</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1f232c;
+    --border: #2a2f3a;
+    --text: #e6e8eb;
+    --text-dim: #8a8f9a;
+    --green: #3ddc84;
+    --green-dim: #1c3a2c;
+    --red: #ff5d5d;
+    --accent: #5b8cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 24px;
+  }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .subtitle { color: var(--text-dim); font-size: 13px; margin-bottom: 20px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    margin: 0 0 12px;
+  }
+  label { font-size: 12px; color: var(--text-dim); display: block; margin-bottom: 4px; }
+  input[type=text], input[type=password], input[type=number] {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  button.secondary { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); }
+  button.danger { background: #3a1f22; color: var(--red); border: 1px solid #4a2226; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; align-items: flex-end; }
+  .row > div { flex: 1; }
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
+  .setting-item { display: flex; flex-direction: column; gap: 6px; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper input { text-align: center; width: 60px; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; }
+  .switch { position: relative; width: 38px; height: 20px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 20px; transition: 0.15s;
+  }
+  .slider:before {
+    content: ""; position: absolute; height: 14px; width: 14px;
+    left: 2px; top: 2px; background: var(--text-dim); border-radius: 50%; transition: 0.15s;
+  }
+  .switch input:checked + .slider { background: var(--green-dim); border-color: var(--green); }
+  .switch input:checked + .slider:before { transform: translateX(18px); background: var(--green); }
+  .watchlist-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
+    margin-bottom: 8px; background: var(--panel-2);
+  }
+  .watchlist-item.deal { border-color: var(--green); background: var(--green-dim); }
+  .wi-name { font-weight: 600; font-size: 14px; }
+  .wi-meta { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .wi-price { font-size: 15px; font-weight: 700; }
+  .wi-price.green { color: var(--green); }
+  .empty-state { text-align: center; color: var(--text-dim); padding: 30px 0; font-size: 13px; }
+  .status-bar {
+    display: flex; gap: 24px; font-size: 12px; color: var(--text-dim); flex-wrap: wrap;
+  }
+  .status-bar b { color: var(--text); }
+  .pill {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text-dim);
+  }
+  .pill.running { color: var(--green); border-color: var(--green); }
+  .pill.paused { color: var(--red); border-color: #4a2226; }
+  .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .autocomplete { position: relative; }
+  .ac-list {
+    position: absolute; top: 100%; left: 0; right: 0; background: var(--panel-2);
+    border: 1px solid var(--border); border-radius: 6px; max-height: 200px; overflow-y: auto;
+    z-index: 10; margin-top: 4px;
+  }
+  .ac-item { padding: 8px 10px; cursor: pointer; font-size: 13px; }
+  .ac-item:hover { background: var(--border); }
+  .err-banner {
+    background: #3a1f22; border: 1px solid #4a2226; color: var(--red);
+    padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px;
+  }
+  .remove-btn { background: none; color: var(--text-dim); padding: 4px 8px; font-size: 16px; }
+  .remove-btn:hover { color: var(--red); }
+  .buy-link {
+    font-size: 12px; font-weight: 600; color: var(--green); text-decoration: none;
+    border: 1px solid var(--green); padding: 4px 10px; border-radius: 6px; white-space: nowrap;
+  }
+  .buy-link:hover { background: var(--green-dim); }
+  .debug-toggle { font-size: 11px; color: var(--text-dim); cursor: pointer; text-decoration: underline; }
+  pre.debug { font-size: 11px; background: var(--panel-2); padding: 10px; border-radius: 6px; overflow-x: auto; max-height: 300px; }
+  .privacy { font-size: 12px; color: var(--text-dim); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top-row">
+    <div>
+      <h1>Torn Sniper</h1>
+      <div class="subtitle">Watches the Torn item market — flags listings below your profit margin.</div>
+    </div>
+    <span class="pill paused" id="statusPill">PAUSED</span>
+  </div>
+
+  <div id="errBanner"></div>
+
+  <div class="card">
+    <h2>API Key</h2>
+    <div class="row">
+      <div>
+        <label for="apiKey">Torn Public API Key</label>
+        <input type="password" id="apiKey" placeholder="Paste your Torn Public API key">
+      </div>
+      <button id="saveKeyBtn">Save</button>
+      <button class="secondary" id="showKeyBtn">Show</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Watchlist</h2>
+    <div class="row" style="margin-bottom: 14px;">
+      <div class="autocomplete">
+        <label for="itemSearch">Add item to watchlist</label>
+        <input type="text" id="itemSearch" placeholder="Search items by name" autocomplete="off">
+        <div class="ac-list" id="acList" style="display:none;"></div>
+      </div>
+    </div>
+    <div id="watchlist"></div>
+    <div class="empty-state" id="emptyState">Watchlist is empty. Search an item above to add it.</div>
+  </div>
+
+  <div class="card">
+    <h2>Settings</h2>
+    <div class="settings-grid">
+      <div class="setting-item">
+        <label>Profit %</label>
+        <div class="stepper">
+          <button class="secondary" id="profitDown">-</button>
+          <input type="number" id="profitPct" value="15" min="1" max="100">
+          <button class="secondary" id="profitUp">+</button>
+        </div>
+      </div>
+      <div class="setting-item">
+        <label>Interval (seconds)</label>
+        <div class="stepper">
+          <button class="secondary" id="intervalDown">-</button>
+          <input type="number" id="intervalSec" value="10" min="3" max="120">
+          <button class="secondary" id="intervalUp">+</button>
+        </div>
+      </div>
+      <div class="setting-item">
+        <div class="toggle-row">
+          <label style="margin:0;">Sound</label>
+          <label class="switch"><input type="checkbox" id="soundToggle" checked><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="setting-item">
+        <div class="toggle-row">
+          <label style="margin:0;">Notifications</label>
+          <label class="switch"><input type="checkbox" id="notifToggle"><span class="slider"></span></label>
+        </div>
+      </div>
+      <div class="setting-item">
+        <div class="toggle-row">
+          <label style="margin:0;">Bazaars</label>
+          <label class="switch"><input type="checkbox" id="bazaarToggle" checked><span class="slider"></span></label>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top: 16px;">
+      <button id="startBtn">▶ Start</button>
+      <button class="secondary" id="stopBtn" disabled>Stop</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Status</h2>
+    <div class="status-bar">
+      <div>Torn API calls: <b id="apiCallCount">0</b>/100 per min</div>
+      <div>Bazaar (weav3r) calls: <b id="bazaarCallCount">0</b>/100 per min</div>
+      <div>Last tick: <b id="lastTick">never</b></div>
+      <div>Watching: <b id="watchCount">0</b> items</div>
+    </div>
+    <div style="margin-top: 10px;">
+      <span class="debug-toggle" id="debugToggle">show last raw response</span>
+      <pre class="debug" id="debugPane" style="display:none;"></pre>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Privacy</h2>
+    <div class="privacy">
+      100% client-side — no backend. Your API key is stored only in this browser's localStorage
+      and sent only to api.torn.com over HTTPS. Nothing is logged or transmitted anywhere else.
+      Use a <b>Public</b> key — this app only needs read access to items and market listings.
+      Bazaar data comes from weav3r.dev, a third-party aggregator — no API key is sent to it,
+      but its cache can be up to ~60s stale, so a bazaar listing may already be claimed by the
+      time you click through.
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const TORN_API = "https://api.torn.com";
+  const WEAV3R_API = "https://weav3r.dev/api";
+  const LS_KEY = "dealsniper_apikey";
+  const LS_WATCHLIST = "dealsniper_watchlist";
+  const LS_SETTINGS = "dealsniper_settings";
+
+  let items = {};        // id -> {name, market_value}
+  let itemsLoaded = false;
+  let watchlist = [];    // [{id, name}]
+  let running = false;
+  let timerId = null;
+  let apiCallTimestamps = [];
+  let bazaarCallTimestamps = [];
+  let lastRawResponse = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  const els = {
+    apiKey: $("apiKey"), saveKeyBtn: $("saveKeyBtn"), showKeyBtn: $("showKeyBtn"),
+    itemSearch: $("itemSearch"), acList: $("acList"),
+    watchlistEl: $("watchlist"), emptyState: $("emptyState"),
+    profitPct: $("profitPct"), profitUp: $("profitUp"), profitDown: $("profitDown"),
+    intervalSec: $("intervalSec"), intervalUp: $("intervalUp"), intervalDown: $("intervalDown"),
+    soundToggle: $("soundToggle"), notifToggle: $("notifToggle"), bazaarToggle: $("bazaarToggle"),
+    startBtn: $("startBtn"), stopBtn: $("stopBtn"), statusPill: $("statusPill"),
+    apiCallCount: $("apiCallCount"), bazaarCallCount: $("bazaarCallCount"), lastTick: $("lastTick"), watchCount: $("watchCount"),
+    errBanner: $("errBanner"), debugToggle: $("debugToggle"), debugPane: $("debugPane"),
+  };
+
+  function showError(msg) {
+    els.errBanner.innerHTML = msg ? `<div class="err-banner">${msg}</div>` : "";
+  }
+
+  function loadSettings() {
+    try {
+      const s = JSON.parse(localStorage.getItem(LS_SETTINGS) || "{}");
+      if (s.profitPct) els.profitPct.value = s.profitPct;
+      if (s.intervalSec) els.intervalSec.value = s.intervalSec;
+      if (typeof s.sound === "boolean") els.soundToggle.checked = s.sound;
+      if (typeof s.notif === "boolean") els.notifToggle.checked = s.notif;
+      if (typeof s.bazaar === "boolean") els.bazaarToggle.checked = s.bazaar;
+    } catch (e) {}
+  }
+
+  function saveSettings() {
+    localStorage.setItem(LS_SETTINGS, JSON.stringify({
+      profitPct: els.profitPct.value,
+      intervalSec: els.intervalSec.value,
+      sound: els.soundToggle.checked,
+      notif: els.notifToggle.checked,
+      bazaar: els.bazaarToggle.checked,
+    }));
+  }
+
+  function loadWatchlist() {
+    try { watchlist = JSON.parse(localStorage.getItem(LS_WATCHLIST) || "[]"); }
+    catch (e) { watchlist = []; }
+  }
+  function saveWatchlist() {
+    localStorage.setItem(LS_WATCHLIST, JSON.stringify(watchlist));
+  }
+
+  function getKey() { return localStorage.getItem(LS_KEY) || ""; }
+
+  els.saveKeyBtn.addEventListener("click", () => {
+    const val = els.apiKey.value.trim();
+    localStorage.setItem(LS_KEY, val);
+    els.apiKey.value = val;
+    els.apiKey.type = "password";
+    showError("");
+    if (val) loadItems();
+  });
+
+  els.showKeyBtn.addEventListener("click", () => {
+    els.apiKey.type = els.apiKey.type === "password" ? "text" : "password";
+  });
+
+  (function initKeyField() {
+    const k = getKey();
+    if (k) els.apiKey.value = k;
+  })();
+
+  function trackApiCall() {
+    const now = Date.now();
+    apiCallTimestamps.push(now);
+    apiCallTimestamps = apiCallTimestamps.filter(t => now - t < 60000);
+    els.apiCallCount.textContent = apiCallTimestamps.length;
+  }
+
+  async function tornFetch(path) {
+    const key = getKey();
+    if (!key) throw new Error("NO_KEY");
+    const sep = path.includes("?") ? "&" : "?";
+    const url = `${TORN_API}${path}${sep}key=${encodeURIComponent(key)}`;
+    trackApiCall();
+    const res = await fetch(url);
+    const json = await res.json();
+    lastRawResponse = { path, response: json };
+    if (!els.debugPane.style || els.debugPane.style.display !== "none") {
+      els.debugPane.textContent = JSON.stringify(lastRawResponse, null, 2);
+    }
+    if (json.error) {
+      throw new Error(`Torn API error ${json.error.code}: ${json.error.error}`);
+    }
+    return json;
+  }
+
+  // Torn has both a legacy v1 style (query selections) and a newer v2 style
+  // (path-based resources) that behave differently depending on the endpoint
+  // and account. Try candidates in order and use whichever responds without
+  // an error and without an "invalid selection" style empty result.
+  async function tornFetchAny(paths) {
+    let lastErr = null;
+    for (const path of paths) {
+      try {
+        const json = await tornFetch(path);
+        return { json, path };
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr || new Error("All endpoint candidates failed");
+  }
+
+  async function loadItems() {
+    try {
+      showError("");
+      const { json } = await tornFetchAny([
+        "/v2/torn/items",
+        "/torn/?selections=items",
+      ]);
+      const list = json.items;
+      if (Array.isArray(list)) {
+        // v2 shape: array of {id, name, market_value, ...}
+        items = {};
+        for (const it of list) items[it.id] = it;
+        itemsLoaded = true;
+      } else if (list && typeof list === "object") {
+        // v1 shape: object keyed by id
+        items = list;
+        itemsLoaded = true;
+      } else {
+        showError("Item list response didn't contain an 'items' field. Click 'show last raw response' after this to inspect it.");
+      }
+    } catch (e) {
+      showError(handleFetchError(e));
+    }
+  }
+
+  function handleFetchError(e) {
+    if (e.message === "NO_KEY") return "Add and save a Torn API key first.";
+    return "Error: " + e.message;
+  }
+
+  function trackBazaarCall() {
+    const now = Date.now();
+    bazaarCallTimestamps.push(now);
+    bazaarCallTimestamps = bazaarCallTimestamps.filter(t => now - t < 60000);
+    els.bazaarCallCount.textContent = bazaarCallTimestamps.length;
+  }
+
+  // weav3r.dev is a third-party aggregator of player bazaar listings — no Torn
+  // API key is sent to it. Returns the cheapest bazaar listing for an item, or
+  // null if there are none / the request fails (rate-limited, item not found, etc).
+  async function fetchCheapestBazaar(itemId) {
+    try {
+      trackBazaarCall();
+      const res = await fetch(`${WEAV3R_API}/marketplace/${itemId}`);
+      const json = await res.json();
+      lastRawResponse = { path: `weav3r /marketplace/${itemId}`, response: json };
+      if (!Array.isArray(json.listings) || json.listings.length === 0) return null;
+      const cheapest = json.listings[0]; // API returns listings ordered cheapest-first
+      if (typeof cheapest.price !== "number" || !cheapest.player_id) return null;
+      return {
+        price: cheapest.price,
+        sellerId: cheapest.player_id,
+        sellerName: cheapest.player_name || `#${cheapest.player_id}`,
+        marketValue: json.market_price || json.bazaar_average || null,
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // --- Item search / autocomplete ---
+  let acSelectedIndex = -1;
+  els.itemSearch.addEventListener("input", () => {
+    const q = els.itemSearch.value.trim().toLowerCase();
+    if (!q || !itemsLoaded) { els.acList.style.display = "none"; return; }
+    const matches = Object.entries(items)
+      .filter(([id, it]) => it.name && it.name.toLowerCase().includes(q))
+      .slice(0, 8);
+    if (matches.length === 0) { els.acList.style.display = "none"; return; }
+    els.acList.innerHTML = matches.map(([id, it]) =>
+      `<div class="ac-item" data-id="${id}" data-name="${it.name.replace(/"/g, '&quot;')}">${it.name}</div>`
+    ).join("");
+    els.acList.style.display = "block";
+    acSelectedIndex = -1;
+  });
+
+  els.acList.addEventListener("click", (e) => {
+    const target = e.target.closest(".ac-item");
+    if (!target) return;
+    addToWatchlist(target.dataset.id, target.dataset.name);
+    els.itemSearch.value = "";
+    els.acList.style.display = "none";
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!els.itemSearch.contains(e.target) && !els.acList.contains(e.target)) {
+      els.acList.style.display = "none";
+    }
+  });
+
+  function addToWatchlist(id, name) {
+    if (watchlist.some(w => w.id === id)) return;
+    watchlist.push({ id, name });
+    saveWatchlist();
+    renderWatchlist();
+  }
+
+  function removeFromWatchlist(id) {
+    watchlist = watchlist.filter(w => w.id !== id);
+    saveWatchlist();
+    renderWatchlist();
+  }
+
+  function renderWatchlist(results) {
+    results = results || {};
+    els.watchCount.textContent = watchlist.length;
+    els.emptyState.style.display = watchlist.length === 0 ? "block" : "none";
+    els.watchlistEl.innerHTML = watchlist.map(w => {
+      const r = results[w.id];
+      let priceHtml = `<span class="wi-price">—</span>`;
+      let metaHtml = `<div class="wi-meta">not checked yet</div>`;
+      let linkHtml = "";
+      let dealClass = "";
+      if (r) {
+        const cls = r.isDeal ? "green" : "";
+        dealClass = r.isDeal ? "deal" : "";
+        priceHtml = `<span class="wi-price ${cls}">$${r.price.toLocaleString()}</span>`;
+        metaHtml = `<div class="wi-meta">${r.label} · market value $${r.marketValue.toLocaleString()} · ${r.profitPct.toFixed(1)}% below</div>`;
+        linkHtml = `<a class="buy-link" href="${r.link}" target="_blank" rel="noopener noreferrer">Buy →</a>`;
+      } else if (r === null) {
+        metaHtml = `<div class="wi-meta">no listings found</div>`;
+      }
+      return `
+        <div class="watchlist-item ${dealClass}" data-id="${w.id}">
+          <div>
+            <div class="wi-name">${w.name}</div>
+            ${metaHtml}
+          </div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            ${priceHtml}
+            ${linkHtml}
+            <button class="remove-btn" data-remove="${w.id}">×</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  els.watchlistEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-remove]");
+    if (btn) removeFromWatchlist(btn.dataset.remove);
+  });
+
+  // --- Settings steppers ---
+  function step(input, delta, min, max) {
+    let v = parseInt(input.value || "0", 10) + delta;
+    v = Math.max(min, Math.min(max, v));
+    input.value = v;
+    saveSettings();
+  }
+  els.profitUp.addEventListener("click", () => step(els.profitPct, 1, 1, 100));
+  els.profitDown.addEventListener("click", () => step(els.profitPct, -1, 1, 100));
+  els.intervalUp.addEventListener("click", () => step(els.intervalSec, 1, 3, 120));
+  els.intervalDown.addEventListener("click", () => step(els.intervalSec, -1, 3, 120));
+  [els.profitPct, els.intervalSec, els.soundToggle, els.notifToggle, els.bazaarToggle].forEach(el =>
+    el.addEventListener("change", saveSettings)
+  );
+
+  els.notifToggle.addEventListener("change", () => {
+    if (els.notifToggle.checked && "Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission();
+    }
+  });
+
+  // --- Debug pane ---
+  els.debugToggle.addEventListener("click", () => {
+    const showing = els.debugPane.style.display !== "none";
+    els.debugPane.style.display = showing ? "none" : "block";
+    els.debugToggle.textContent = showing ? "show last raw response" : "hide raw response";
+    if (!showing && lastRawResponse) {
+      els.debugPane.textContent = JSON.stringify(lastRawResponse, null, 2);
+    }
+  });
+
+  // --- Alerts ---
+  let audioCtx = null;
+  function playChime() {
+    if (!els.soundToggle.checked) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.4);
+      osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+    } catch (e) {}
+  }
+
+  function notify(title, body) {
+    if (!els.notifToggle.checked) return;
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification(title, { body });
+    }
+  }
+
+  // --- Market polling ---
+  // Torn's item market response shape differs between the legacy v1 query-selection
+  // endpoint and the newer v2 path-based resource. Try every plausible location
+  // for the listings array and for each listing's price field.
+  function extractListings(json) {
+    const candidates = [
+      json.itemmarket && json.itemmarket.listings,
+      json.itemmarket,
+      json.listings,
+      json.market && json.market.listings,
+      json.market,
+    ];
+    for (const c of candidates) {
+      if (Array.isArray(c)) return c;
+    }
+    return [];
+  }
+
+  function extractPrice(listing) {
+    return listing.price ?? listing.cost ?? null;
+  }
+
+  function extractMarketValue(w, json) {
+    if (items[w.id] && items[w.id].market_value) return items[w.id].market_value;
+    const im = json.itemmarket;
+    if (im && im.item && im.item.average_price) return im.item.average_price;
+    if (im && im.average_price) return im.average_price;
+    return null;
+  }
+
+  function tornImarketLink() {
+    // Torn retired the old per-item deep link (iteminfo.php?XID=), and no
+    // confirmed replacement exists — this opens the general Item Market page.
+    return "https://www.torn.com/imarket.php";
+  }
+
+  function tornBazaarLink(sellerId) {
+    return `https://www.torn.com/bazaar.php?userId=${sellerId}`;
+  }
+
+  async function checkItem(w) {
+    let marketCandidate = null;
+    let bazaarCandidate = null;
+
+    try {
+      const { json } = await tornFetchAny([
+        `/v2/market/${w.id}/itemmarket`,
+        `/market/${w.id}?selections=itemmarket`,
+      ]);
+      const listings = extractListings(json);
+      const cheapest = listings.reduce((min, l) => {
+        const p = extractPrice(l);
+        return (p !== null && (min === null || p < min)) ? p : min;
+      }, null);
+      if (cheapest !== null) {
+        marketCandidate = {
+          price: cheapest,
+          source: "market",
+          label: "Item Market",
+          link: tornImarketLink(),
+          marketValue: extractMarketValue(w, json),
+        };
+      }
+    } catch (e) {
+      // Item market check failed (rate limit, bad key, etc) — bazaar result can still stand alone.
+    }
+
+    if (els.bazaarToggle.checked) {
+      const bz = await fetchCheapestBazaar(w.id);
+      if (bz) {
+        bazaarCandidate = {
+          price: bz.price,
+          source: "bazaar",
+          label: `Bazaar (${bz.sellerName})`,
+          link: tornBazaarLink(bz.sellerId),
+          marketValue: bz.marketValue,
+        };
+      }
+    }
+
+    const candidates = [marketCandidate, bazaarCandidate].filter(Boolean);
+    if (candidates.length === 0) return { id: w.id, result: null };
+
+    const best = candidates.reduce((a, b) => (b.price < a.price ? b : a));
+    const marketValue = (items[w.id] && items[w.id].market_value) || best.marketValue || marketCandidate?.marketValue || null;
+    if (!marketValue) return { id: w.id, result: null };
+
+    const profitPct = ((marketValue - best.price) / marketValue) * 100;
+    const threshold = parseFloat(els.profitPct.value || "15");
+    const isDeal = profitPct >= threshold;
+    return {
+      id: w.id,
+      result: { price: best.price, marketValue, profitPct, isDeal, label: best.label, link: best.link },
+    };
+  }
+
+  async function tick() {
+    if (watchlist.length === 0) return;
+    els.lastTick.textContent = new Date().toLocaleTimeString();
+    const results = {};
+    for (const w of watchlist) {
+      const { id, result } = await checkItem(w);
+      results[id] = result;
+      if (result && result.isDeal) {
+        playChime();
+        notify("Deal found: " + w.name, `$${result.price.toLocaleString()} (${result.profitPct.toFixed(1)}% below market)`);
+      }
+    }
+    renderWatchlist(results);
+  }
+
+  function start() {
+    if (!getKey()) { showError("Add and save a Torn API key first."); return; }
+    if (watchlist.length === 0) { showError("Add at least one item to the watchlist first."); return; }
+    showError("");
+    running = true;
+    els.statusPill.textContent = "RUNNING";
+    els.statusPill.className = "pill running";
+    els.startBtn.disabled = true;
+    els.stopBtn.disabled = false;
+    tick();
+    const intervalMs = Math.max(3, parseInt(els.intervalSec.value || "10", 10)) * 1000;
+    timerId = setInterval(tick, intervalMs);
+  }
+
+  function stop() {
+    running = false;
+    els.statusPill.textContent = "PAUSED";
+    els.statusPill.className = "pill paused";
+    els.startBtn.disabled = false;
+    els.stopBtn.disabled = true;
+    if (timerId) clearInterval(timerId);
+    timerId = null;
+  }
+
+  els.startBtn.addEventListener("click", start);
+  els.stopBtn.addEventListener("click", stop);
+
+  // --- Init ---
+  loadSettings();
+  loadWatchlist();
+  renderWatchlist();
+  if (getKey()) loadItems();
+})();
+</script>
+</body>
+</html>
