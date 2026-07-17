@@ -255,6 +255,7 @@
   let apiCallTimestamps = [];
   let bazaarCallTimestamps = [];
   let lastRawResponse = null;
+  let acknowledgedDeals = {}; // itemId -> "price|link" signature the user already clicked Buy on
 
   const $ = (id) => document.getElementById(id);
 
@@ -483,7 +484,8 @@
         dealClass = r.isDeal ? "deal" : "";
         priceHtml = `<span class="wi-price ${cls}">$${r.price.toLocaleString()}</span>`;
         metaHtml = `<div class="wi-meta">${r.label} · market value $${r.marketValue.toLocaleString()} · ${r.profitPct.toFixed(1)}% below</div>`;
-        linkHtml = `<a class="buy-link" href="${r.link}" target="_blank" rel="noopener noreferrer">Buy →</a>`;
+        const sig = `${r.price}|${r.link}`;
+        linkHtml = `<a class="buy-link" href="${r.link}" target="_blank" rel="noopener noreferrer" data-buy-id="${w.id}" data-buy-sig="${sig.replace(/"/g, '&quot;')}">Buy →</a>`;
       } else if (r === null) {
         metaHtml = `<div class="wi-meta">no listings found</div>`;
       }
@@ -505,6 +507,8 @@
   els.watchlistEl.addEventListener("click", (e) => {
     const btn = e.target.closest("[data-remove]");
     if (btn) removeFromWatchlist(btn.dataset.remove);
+    const buyLink = e.target.closest("[data-buy-id]");
+    if (buyLink) acknowledgedDeals[buyLink.dataset.buyId] = buyLink.dataset.buySig;
   });
 
   // --- Settings steppers ---
@@ -657,16 +661,34 @@
     };
   }
 
+  // Each item does 2 sequential network calls (item market + bazaar), which can
+  // take longer than a short poll interval — this guard stops overlapping ticks
+  // from stacking up and burning through the rate limit / re-alerting.
+  let tickInFlight = false;
   async function tick() {
-    if (watchlist.length === 0) return;
+    if (watchlist.length === 0 || tickInFlight) return;
+    tickInFlight = true;
+    try {
+      await runTick();
+    } finally {
+      tickInFlight = false;
+    }
+  }
+
+  async function runTick() {
     els.lastTick.textContent = new Date().toLocaleTimeString();
     const results = {};
     for (const w of watchlist) {
       const { id, result } = await checkItem(w);
       results[id] = result;
       if (result && result.isDeal) {
-        playChime();
-        notify("Deal found: " + w.name, `$${result.price.toLocaleString()} (${result.profitPct.toFixed(1)}% below market)`);
+        const sig = `${result.price}|${result.link}`;
+        if (acknowledgedDeals[id] !== sig) {
+          playChime();
+          notify("Deal found: " + w.name, `$${result.price.toLocaleString()} (${result.profitPct.toFixed(1)}% below market)`);
+        }
+      } else {
+        delete acknowledgedDeals[id];
       }
     }
     renderWatchlist(results);
