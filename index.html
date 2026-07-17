@@ -119,6 +119,10 @@
     background: #3a1f22; border: 1px solid #4a2226; color: var(--red);
     padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 16px;
   }
+  .access-status { font-size: 12px; margin-top: 10px; }
+  .access-status.granted { color: var(--green); }
+  .access-status.denied { color: var(--red); }
+  .access-status.pending { color: var(--text-dim); }
   .remove-btn { background: none; color: var(--text-dim); padding: 4px 8px; font-size: 16px; }
   .remove-btn:hover { color: var(--red); }
   .buy-link {
@@ -153,6 +157,7 @@
       <button id="saveKeyBtn">Save</button>
       <button class="secondary" id="showKeyBtn">Show</button>
     </div>
+    <div id="accessStatus" class="access-status"></div>
   </div>
 
   <div class="card">
@@ -230,7 +235,10 @@
     <h2>Privacy</h2>
     <div class="privacy">
       100% client-side — no backend. Your API key is stored only in this browser's localStorage
-      and sent only to api.torn.com over HTTPS. Nothing is logged or transmitted anywhere else.
+      and sent only to api.torn.com over HTTPS. It is never synced, shared, or sent to any other
+      user — everyone who uses this tool enters their own key. This tool checks access by resolving
+      your key to your Torn player ID (via Torn's own API) and comparing that ID against an
+      allow-list — the key itself is never what's whitelisted, and it never leaves your browser.
       Use a <b>Public</b> key — this app only needs read access to items and market listings.
       Bazaar data comes from weav3r.dev, a third-party aggregator — no API key is sent to it,
       but its cache can be up to ~60s stale, so a bazaar listing may already be claimed by the
@@ -243,6 +251,17 @@
 (() => {
   const TORN_API = "https://api.torn.com";
   const WEAV3R_API = "https://weav3r.dev/api";
+
+  // Access control: only these Torn player IDs may use this tool. A key is never
+  // trusted on its own — on every save/load it's resolved to its owner's player ID
+  // via Torn's own API, and that ID (not the key) is what gets checked here. Keys
+  // are never stored, transmitted, or synced anywhere but the user's own browser
+  // and api.torn.com. To grant access, add the player's numeric Torn ID below.
+  const ALLOWED_PLAYER_IDS = [
+    4202486,
+    4308671,
+  ];
+
   const LS_KEY = "dealsniper_apikey";
   const LS_WATCHLIST = "dealsniper_watchlist";
   const LS_SETTINGS = "dealsniper_settings";
@@ -256,11 +275,12 @@
   let bazaarCallTimestamps = [];
   let lastRawResponse = null;
   let acknowledgedDeals = {}; // itemId -> "price|link" signature the user already clicked Buy on
+  let accessGranted = false; // resolved player ID passed the whitelist check this page load
 
   const $ = (id) => document.getElementById(id);
 
   const els = {
-    apiKey: $("apiKey"), saveKeyBtn: $("saveKeyBtn"), showKeyBtn: $("showKeyBtn"),
+    apiKey: $("apiKey"), saveKeyBtn: $("saveKeyBtn"), showKeyBtn: $("showKeyBtn"), accessStatus: $("accessStatus"),
     itemSearch: $("itemSearch"), acList: $("acList"),
     watchlistEl: $("watchlist"), emptyState: $("emptyState"),
     profitPct: $("profitPct"), profitUp: $("profitUp"), profitDown: $("profitDown"),
@@ -306,13 +326,61 @@
 
   function getKey() { return localStorage.getItem(LS_KEY) || ""; }
 
-  els.saveKeyBtn.addEventListener("click", () => {
+  function setAccessStatus(state, text) {
+    els.accessStatus.className = `access-status ${state}`;
+    els.accessStatus.textContent = text;
+  }
+
+  function extractPlayerId(json) {
+    return json.player_id ?? json.basic?.player_id ?? json.profile?.id ?? json.id ?? null;
+  }
+  function extractPlayerName(json) {
+    return json.name ?? json.basic?.name ?? json.profile?.name ?? null;
+  }
+
+  // Resolves the entered key to its owner's Torn player ID via Torn's own API,
+  // then checks that ID (never the key itself) against ALLOWED_PLAYER_IDS.
+  async function verifyAccess() {
+    accessGranted = false;
+    if (!getKey()) { setAccessStatus("", ""); return false; }
+    setAccessStatus("pending", "Verifying access…");
+    try {
+      const { json } = await tornFetchAny([
+        "/v2/user?selections=basic",
+        "/user/?selections=basic",
+      ]);
+      const playerId = extractPlayerId(json);
+      const playerName = extractPlayerName(json);
+      if (playerId === null) {
+        setAccessStatus("denied", "Couldn't resolve a player ID from this key's response.");
+        return false;
+      }
+      const allowed = ALLOWED_PLAYER_IDS.some(id => String(id) === String(playerId));
+      if (allowed) {
+        accessGranted = true;
+        setAccessStatus("granted", `✓ Access granted — ${playerName || "player"} [#${playerId}]`);
+        return true;
+      }
+      setAccessStatus("denied", `✗ Torn ID #${playerId}${playerName ? ` (${playerName})` : ""} is not whitelisted for this tool.`);
+      return false;
+    } catch (e) {
+      setAccessStatus("denied", handleFetchError(e));
+      return false;
+    }
+  }
+
+  els.saveKeyBtn.addEventListener("click", async () => {
     const val = els.apiKey.value.trim();
     localStorage.setItem(LS_KEY, val);
     els.apiKey.value = val;
     els.apiKey.type = "password";
     showError("");
-    if (val) loadItems();
+    if (val) {
+      const ok = await verifyAccess();
+      if (ok) loadItems();
+    } else {
+      setAccessStatus("", "");
+    }
   });
 
   els.showKeyBtn.addEventListener("click", () => {
@@ -696,6 +764,7 @@
 
   function start() {
     if (!getKey()) { showError("Add and save a Torn API key first."); return; }
+    if (!accessGranted) { showError("This Torn ID isn't whitelisted for this tool yet."); return; }
     if (watchlist.length === 0) { showError("Add at least one item to the watchlist first."); return; }
     showError("");
     running = true;
@@ -725,7 +794,9 @@
   loadSettings();
   loadWatchlist();
   renderWatchlist();
-  if (getKey()) loadItems();
+  if (getKey()) {
+    verifyAccess().then(ok => { if (ok) loadItems(); });
+  }
 })();
 </script>
 </body>
